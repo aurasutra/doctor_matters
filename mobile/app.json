@@ -4,17 +4,17 @@
     "slug": "aurasutra-doctor",
     "version": "1.0.0",
     "orientation": "portrait",
-    "backgroundColor": "#5C85D9",
+    "backgroundColor": "#f6f7f3",
     "icon": "./assets/images/app-icon-square.png",
     "scheme": "aurasutradoctor",
     "userInterfaceStyle": "automatic",
     "androidNavigationBar": {
       "barStyle": "light-content",
-      "backgroundColor": "#5C85D9"
+      "backgroundColor": "#03BE63"
     },
     "androidStatusBar": {
       "barStyle": "light-content",
-      "backgroundColor": "#5C85D9",
+      "backgroundColor": "#03BE63",
       "translucent": false
     },
     "ios": {
@@ -28,7 +28,7 @@
       }
     },
     "android": {
-      "backgroundColor": "#5C85D9",
+      "backgroundColor": "#f6f7f3",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#03BE63",
@@ -94,7 +94,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#5C85D9",
+          "backgroundColor": "#f6f7f3",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain"

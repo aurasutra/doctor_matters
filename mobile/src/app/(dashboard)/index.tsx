@@ -1467,7 +1467,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: '#334155',
     lineHeight: 19,
-    paddingLeft: 31,
   },
   mainActionBtn: {
     flexDirection: 'row',

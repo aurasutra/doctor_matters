@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Modal, Linking , RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronRight, X, LogOut, CheckCircle2, Globe, Check, MapPin, Search, Trash2 } from 'lucide-react-native';
+import { Camera, ChevronRight, X, LogOut, CheckCircle2, Globe, Check, MapPin, Search, Trash2, Info, Lock, FileText, RotateCcw, ShieldAlert, Mail, ExternalLink } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as WebBrowser from 'expo-web-browser';
 import { TranslatedText } from '@/components/TranslatedText';
 import { useLanguage } from '@/lib/LanguageContext';
 import { parseClinicGeo, formatClinicGeo, latLngToTile, googleTileUrl, isValidLatitude, isValidLongitude, type ClinicLocation } from '@/lib/clinicGeo';
@@ -104,7 +105,7 @@ const TileMapPreview = ({ location }: { location: ClinicLocation }) => {
           <MapPin size={26} color={COLORS.danger} fill={COLORS.danger} />
         </View>
       </View>
-      <Text style={styles.mapAttribution}>© Google Maps</Text>
+      <Text style={styles.mapAttribution}>Â© Google Maps</Text>
     </TouchableOpacity>
   );
 };
@@ -209,6 +210,15 @@ export default function DoctorProfileScreen() {
   const [verificationRequested, setVerificationRequested] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [showAboutModal, setShowAboutModal] = useState(false);
+
+  const ABOUT_APP_PAGES = [
+    { label: 'Privacy Policy', url: 'https://www.aurasutra.org/privacy-policy', icon: Lock },
+    { label: 'Terms & Conditions', url: 'https://www.aurasutra.org/terms-and-conditions', icon: FileText },
+    { label: 'Refunds', url: 'https://www.aurasutra.org/refund-policy', icon: RotateCcw },
+    { label: 'Disclaimer', url: 'https://www.aurasutra.org/disclaimer', icon: ShieldAlert },
+    { label: 'Contact', url: 'https://www.aurasutra.org/contact', icon: Mail },
+  ];
   const [showPrefixPicker, setShowPrefixPicker] = useState(false);
 
   const [clinicLocation, setClinicLocation] = useState<ClinicLocation | null>(null);
@@ -536,37 +546,6 @@ export default function DoctorProfileScreen() {
             ) : null}
           </View>
 
-          <Text style={styles.groupHeader}><TranslatedText>PREFERENCES</TranslatedText></Text>
-
-          <TouchableOpacity 
-            style={{ 
-              flexDirection: 'row', 
-              alignItems: 'center', 
-              justifyContent: 'space-between',
-              backgroundColor: COLORS.white, 
-              marginHorizontal: 14, 
-              borderRadius: 12,
-              paddingVertical: 12,
-              paddingHorizontal: 14,
-              marginBottom: 20 
-            }} 
-            onPress={() => setShowLanguagePicker(true)}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Globe size={18} color={COLORS.text} />
-              <Text style={{ fontSize: 15, fontFamily: FONTS.medium, fontWeight: '500', color: COLORS.text }}>
-                <TranslatedText>App Language</TranslatedText>
-              </Text>
-              </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={{ fontSize: 15, fontFamily: FONTS.regular, fontWeight: '400', color: COLORS.gray }}>
-                {localeInfo.native}
-              </Text>
-              <ChevronRight size={16} color={COLORS.lightGray} />
-              </View>
-            </TouchableOpacity>
-
-
           <Text style={styles.groupHeader}><TranslatedText>BASIC INFO</TranslatedText></Text>
           <View style={styles.cardGroup}>
             <View style={styles.row}>
@@ -635,7 +614,7 @@ export default function DoctorProfileScreen() {
             <View style={styles.divider} />
             <View style={styles.row}>
               <Text style={styles.rowLabel}><TranslatedText>Consultation Fee</TranslatedText></Text>
-              <TextInput style={styles.rowInput} value={formData.consultation_fee} onChangeText={(t) => setFormData({...formData, consultation_fee: t})} keyboardType="number-pad" placeholder="Fee in ₹" placeholderTextColor={COLORS.gray} />
+              <TextInput style={styles.rowInput} value={formData.consultation_fee} onChangeText={(t) => setFormData({...formData, consultation_fee: t})} keyboardType="number-pad" placeholder="Fee in â‚¹" placeholderTextColor={COLORS.gray} />
             </View>
           </View>
 
@@ -915,6 +894,52 @@ export default function DoctorProfileScreen() {
 
           </View>
 
+          <Text style={styles.groupHeader}><TranslatedText>PREFERENCES</TranslatedText></Text>
+          <View style={styles.cardGroup}>
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+              }}
+              onPress={() => setShowLanguagePicker(true)}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Globe size={18} color={COLORS.text} />
+                <Text style={{ fontSize: 15, fontFamily: FONTS.medium, fontWeight: '500', color: COLORS.text }}>
+                  <TranslatedText>App Language</TranslatedText>
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ fontSize: 15, fontFamily: FONTS.regular, fontWeight: '400', color: COLORS.gray }}>
+                  {localeInfo.native}
+                </Text>
+                <ChevronRight size={16} color={COLORS.lightGray} />
+              </View>
+            </TouchableOpacity>
+            <View style={styles.divider} />
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+              }}
+              onPress={() => setShowAboutModal(true)}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Info size={18} color={COLORS.text} />
+                <Text style={{ fontSize: 15, fontFamily: FONTS.medium, fontWeight: '500', color: COLORS.text }}>
+                  <TranslatedText>About the App</TranslatedText>
+                </Text>
+              </View>
+              <ChevronRight size={16} color={COLORS.lightGray} />
+            </TouchableOpacity>
+          </View>
+
           <Text style={styles.groupHeader}><TranslatedText>SESSION</TranslatedText></Text>
           <View style={styles.cardGroup}>
             <TouchableOpacity style={styles.logoutRow} onPress={handleLogout} disabled={signingOut}>
@@ -999,6 +1024,48 @@ export default function DoctorProfileScreen() {
             </ScrollView>
             <TouchableOpacity style={styles.pickerCancel} onPress={() => setShowPrefixPicker(false)}>
               <Text style={styles.pickerCancelText}><TranslatedText>Done</TranslatedText></Text>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showAboutModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAboutModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <SafeAreaView edges={['bottom']} style={styles.pickerModal}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.pickerTitle}><TranslatedText>About the App</TranslatedText></Text>
+            <ScrollView style={styles.languageList} showsVerticalScrollIndicator={false}>
+              {ABOUT_APP_PAGES.map((item) => {
+                const IconComp = item.icon;
+                return (
+                  <TouchableOpacity
+                    key={item.url}
+                    style={styles.languageOption}
+                    onPress={() => {
+                      setShowAboutModal(false);
+                      void WebBrowser.openBrowserAsync(item.url, {
+                        presentationStyle: WebBrowser.WebBrowserPresentationStyle.AUTOMATIC,
+                      });
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <IconComp size={18} color={COLORS.text} />
+                      <Text style={styles.languageNative}>
+                        <TranslatedText>{item.label}</TranslatedText>
+                      </Text>
+                    </View>
+                    <ExternalLink size={16} color={COLORS.gray} />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity style={styles.pickerCancel} onPress={() => setShowAboutModal(false)}>
+              <Text style={styles.pickerCancelText}><TranslatedText>Close</TranslatedText></Text>
             </TouchableOpacity>
           </SafeAreaView>
         </View>
@@ -1093,7 +1160,7 @@ const styles = StyleSheet.create({
   rowLabelInline: { width: 'auto', flex: 1 },
 
   languageList: { width: '100%', maxHeight: 400, alignSelf: 'center' },
-  languageOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, marginBottom: 6, backgroundColor: COLORS.background },
+  languageOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, marginBottom: 6, backgroundColor: COLORS.background },
   languageOptionActive: { backgroundColor: COLORS.primaryLight },
   languageText: { flex: 1 },
   languageNative: { fontSize: 16, fontFamily: FONTS.semiBold, fontWeight: '600', color: COLORS.text },
@@ -1103,7 +1170,7 @@ const styles = StyleSheet.create({
 
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  pickerModal: { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 8, alignItems: 'center', paddingBottom: 40 },
+  pickerModal: { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingVertical: 20, paddingHorizontal: 16, alignItems: 'center', paddingBottom: 36 },
   pickerTitle: { fontSize: 18, fontFamily: FONTS.serif,  color: COLORS.text, marginBottom: 20 },
   pickerOption: { paddingVertical: 12, width: '100%', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: COLORS.background },
   pickerOptionText: { fontSize: 16, color: COLORS.text, fontFamily: FONTS.medium, fontWeight: '500' },

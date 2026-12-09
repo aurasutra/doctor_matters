@@ -39,12 +39,6 @@ const parseMetadata = (notification: any): Record<string, any> => {
 
 const getNotificationImage = (notification: any, meta: Record<string, any>) => {
   if (!notification) return null;
-  const isPatientOrAppointment =
-    Boolean(meta.appointment_id || meta.aid || meta.pid || notification.patient_name) ||
-    ['appointment', 'appointment_status', 'appointment_cancelled', 'mode_change', 'chat', 'message'].includes(
-      String(notification.type || '').toLowerCase()
-    );
-  if (!isPatientOrAppointment) return null;
   return notification.image_url || meta.image_url || meta.avatar_url || null;
 };
 
