@@ -18,6 +18,7 @@ import { useUpdateAppointmentStatus } from '@/app/hooks/mutations/useUpdateAppoi
 import { useChangeAppointmentMode } from '@/app/hooks/mutations/useChangeAppointmentMode';
 import VerificationGuard from '@/app/components/VerificationGuard';
 import { useCall } from '@/app/components/CallProvider';
+import OfflineQueuePanel from '@/app/components/OfflineQueuePanel';
 
 interface Appointment {
   aid: string;
@@ -247,6 +248,9 @@ function AppointmentsContent() {
             <TranslatedText>Manage your appointments and patient consultations</TranslatedText>
           </p>
         </div>
+
+        {/* Live Offline Token Queue Control */}
+        <OfflineQueuePanel token={token} />
 
         {/* Tab Navigation */}
         <div className="flex items-center gap-4 sm:gap-8 border-b border-blue-100 overflow-x-auto scrollbar-hide mb-8 -mx-1 px-1">
