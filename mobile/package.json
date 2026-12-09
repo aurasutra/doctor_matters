@@ -37,7 +37,7 @@
     "livekit-client": "^2.22.3",
     "lucide-react-native": "^1.47.0",
     "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "react-dom": "19.3.1",
     "react-native": "0.86.3",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-markdown-display": "^7.0.2",
