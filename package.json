@@ -49,7 +49,7 @@
         "react-dom": "^18.2.0",
         "react-hot-toast": "^2.4.1",
         "react-markdown": "^10.1.0",
-        "recharts": "^3.8.0",
+        "recharts": "^3.11.3",
         "resend": "^6.9.1",
         "shadcn": "^4.1.0",
         "svix": "^2.11.2",
