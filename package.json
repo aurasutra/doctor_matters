@@ -43,7 +43,7 @@
         "livekit-server-sdk": "^2.19.1",
         "lucide-react": "^0.294.0",
         "next": "^14.2.25",
-        "postgres": "^3.4.8",
+        "postgres": "^4.2.0",
         "razorpay": "^2.9.8",
         "react": "^18.2.0",
         "react-dom": "^19.3.1",
