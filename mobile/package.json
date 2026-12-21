@@ -7,7 +7,7 @@
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
     "@expo-google-fonts/readex-pro": "^0.4.1",
-    "@expo/ui": "~57.0.21",
+    "@expo/ui": "~58.2.0",
     "@livekit/react-native": "3.0.0",
     "@livekit/react-native-webrtc": "144.2.0",
     "@react-native-async-storage/async-storage": "3.1.1",
