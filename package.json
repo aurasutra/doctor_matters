@@ -17,7 +17,7 @@
         "@clerk/nextjs": "^7.3.7",
         "@ducanh2912/next-pwa": "^10.2.9",
         "@google/generative-ai": "^0.24.1",
-        "@insforge/sdk": "^1.2.0",
+        "@insforge/sdk": "^1.5.2",
         "@nhost/nhost-js": "^4.5.0",
         "@radix-ui/react-alert-dialog": "^1.0.5",
         "@radix-ui/react-avatar": "^1.0.4",
