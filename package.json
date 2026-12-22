@@ -37,7 +37,7 @@
         "date-fns": "^3.0.6",
         "dompurify": "^3.4.8",
         "framer-motion": "^10.16.16",
-        "isomorphic-dompurify": "^4.9.0",
+        "isomorphic-dompurify": "^4.10.0",
         "lingo.dev": "^0.138.13",
         "livekit-server-sdk": "^2.19.1",
         "lucide-react": "^0.294.0",
