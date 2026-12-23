@@ -7,7 +7,7 @@ interface MarkdownTextProps extends Omit<TextProps, 'children'> {
   children: string;
 }
 
-export function MarkdownText({ children, style, ...props }: MarkdownTextProps) {
+export function MarkdownText({ children, style }: MarkdownTextProps) {
   return (
     <Markdown
       style={{
@@ -21,10 +21,14 @@ export function MarkdownText({ children, style, ...props }: MarkdownTextProps) {
         heading5: styles.heading,
         heading6: styles.heading,
         paragraph: styles.paragraph,
-        // Letting the package handle lists out of the box so numbers appear correctly
+        bullet_list: styles.list,
+        ordered_list: styles.list,
+        list_item: styles.listItem,
+        code_inline: styles.codeInline,
+        blockquote: styles.blockquote,
       }}
     >
-      {children}
+      {children || ''}
     </Markdown>
   );
 }
@@ -45,13 +49,31 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontFamily: FONTS.serif,
-    
     color: COLORS.text,
     marginTop: 8,
     marginBottom: 4,
   },
   paragraph: {
     marginTop: 0,
-    marginBottom: 0,
+    marginBottom: 4,
+  },
+  list: {
+    marginVertical: 4,
+  },
+  listItem: {
+    marginVertical: 2,
+  },
+  codeInline: {
+    backgroundColor: '#EEF3FB',
+    color: '#1E40AF',
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    fontSize: 12,
+  },
+  blockquote: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#3B66C4',
+    paddingLeft: 10,
+    marginVertical: 4,
   },
 });

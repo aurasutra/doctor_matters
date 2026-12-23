@@ -896,7 +896,25 @@ export default function AppointmentsScreen() {
                         <TouchableOpacity 
                           style={styles.cancelActionBtn} 
                           activeOpacity={0.7}
-                          onPress={() => updateStatus.mutate({ aid: apt.aid ?? apt.id ?? apt._id, status: 'cancelled', uid: uid || '', token: getToken }, { onSuccess: () => setActiveTab('cancelled') })}
+                          onPress={() => {
+                            const runCancel = () =>
+                              updateStatus.mutate(
+                                { aid: apt.aid ?? apt.id ?? apt._id, status: 'cancelled', uid: uid || '', token: getToken },
+                                { onSuccess: () => setActiveTab('cancelled') },
+                              );
+                            if (Platform.OS === 'web') {
+                              runCancel();
+                            } else {
+                              Alert.alert(
+                                'Cancel Appointment',
+                                'Cancel this appointment? If the patient already paid, a full refund request will be created.',
+                                [
+                                  { text: 'Keep', style: 'cancel' },
+                                  { text: 'Cancel Appointment', style: 'destructive', onPress: runCancel },
+                                ],
+                              );
+                            }
+                          }}
                         >
                           <X size={14} color="#DC2626" />
                           <Text style={styles.cancelActionText}>
@@ -905,6 +923,42 @@ export default function AppointmentsScreen() {
                         </TouchableOpacity>
                       )}
                     </ScrollView>
+                  </View>
+                )}
+
+                {apt.status === 'cancelled' && (apt.refund_requested || apt.refund_status) && (
+                  <View style={{ paddingHorizontal: 14, paddingBottom: 10, flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor:
+                        apt.refund_status === 'processed' ? '#ECFDF5' :
+                        apt.refund_status === 'rejected' ? '#FEF2F2' :
+                        apt.refund_status === 'approved' ? '#EFF6FF' : '#FFFBEB',
+                      borderWidth: 1,
+                      borderColor:
+                        apt.refund_status === 'processed' ? '#A7F3D0' :
+                        apt.refund_status === 'rejected' ? '#FECACA' :
+                        apt.refund_status === 'approved' ? '#BFDBFE' : '#FDE68A',
+                    }}>
+                      <Text style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color:
+                          apt.refund_status === 'processed' ? '#047857' :
+                          apt.refund_status === 'rejected' ? '#B91C1C' :
+                          apt.refund_status === 'approved' ? '#1D4ED8' : '#B45309',
+                      }}>
+                        {apt.refund_status === 'processed'
+                          ? `Refunded${apt.refund_amount ? ` ₹${Number(apt.refund_amount).toFixed(0)}` : ''}`
+                          : apt.refund_status === 'approved'
+                            ? 'Refund Approved'
+                            : apt.refund_status === 'rejected'
+                              ? 'Refund Rejected'
+                              : 'Refund Pending'}
+                      </Text>
+                    </View>
                   </View>
                 )}
 

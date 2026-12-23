@@ -411,6 +411,30 @@ export async function PATCH(request: NextRequest) {
           reason: reason || 'Cancelled by doctor',
         });
 
+        if (apt.payment_status === 'paid' || apt.payment_status === 'completed') {
+          const [existingRefund] = await tx`
+            SELECT refund_id FROM public.refund_requests WHERE aid = ${aid} LIMIT 1
+          `;
+          if (!existingRefund) {
+            const [paidTx] = await tx`
+              SELECT amount, razorpay_payment_id
+              FROM public.finance_transactions
+              WHERE aid = ${aid} AND transaction_type = 'consultation' AND status = 'paid'
+              ORDER BY created_at DESC LIMIT 1
+            `;
+            const [docRow] = !paidTx
+              ? await tx`SELECT consultation_fee FROM public.doctors WHERE did = ${did} LIMIT 1`
+              : [null];
+            const refundAmount = Number(paidTx?.amount ?? docRow?.consultation_fee ?? 0);
+            if (refundAmount > 0) {
+              await tx`
+                INSERT INTO public.refund_requests (aid, pid, did, razorpay_payment_id, amount, refund_type, reason, status, reviewer_role)
+                VALUES (${aid}, ${apt.pid}, ${did}, ${paidTx?.razorpay_payment_id || null}, ${refundAmount}, 'full', ${reason || 'Doctor cancelled in-clinic token'}, 'pending', 'doctor')
+              `;
+            }
+          }
+        }
+
         notifications.push({
           uid: apt.uid,
           aid: apt.aid,

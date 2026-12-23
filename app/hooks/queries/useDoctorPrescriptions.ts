@@ -7,6 +7,7 @@ export interface Prescription {
   medicines: any[];
   instructions?: string;
   diet_advice?: string;
+  ai_generated?: boolean;
   created_at: string;
   sent_to_patient: boolean;
   sent_at: string | null;

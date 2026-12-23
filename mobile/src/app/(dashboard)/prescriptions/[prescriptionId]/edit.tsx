@@ -77,7 +77,15 @@ export default function EditPrescriptionScreen() {
     try {
       await updateMutation.mutateAsync({ 
         id: prescriptionId,
-        data: { diagnosis, symptoms, medicines, instructions, diet_advice: dietAdvice, medicine_system: medicineSystem }, 
+        data: {
+          diagnosis,
+          symptoms,
+          medicines,
+          instructions,
+          diet_advice: dietAdvice,
+          medicine_system: medicineSystem,
+          ai_generated: Boolean(prescription?.ai_generated),
+        }, 
         token: getToken as any 
       });
       Toast.show({ type: 'success', text1: 'Prescription updated' });

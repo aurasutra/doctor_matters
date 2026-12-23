@@ -422,17 +422,18 @@ export async function PATCH(request: NextRequest) {
                     SELECT refund_id FROM refund_requests WHERE aid = ${aid}
                 `;
                 if (!existingRefund) {
-                    // Fetch paid amount from finance_transactions
+                    // Fetch paid amount & razorpay_payment_id from finance_transactions, fallback to doctor's fee
                     const [tx] = await sql`
-                        SELECT amount FROM finance_transactions 
+                        SELECT amount, razorpay_payment_id FROM finance_transactions 
                         WHERE aid = ${aid} AND transaction_type = 'consultation' AND status = 'paid'
                         ORDER BY created_at DESC LIMIT 1
                     `;
-                    const refundAmount = tx ? tx.amount : 0;
+                    const [docRow] = !tx ? await sql`SELECT consultation_fee FROM doctors WHERE did = ${data.did} LIMIT 1` : [null];
+                    const refundAmount = Number(tx?.amount ?? docRow?.consultation_fee ?? 0);
                     
                     await sql`
-                        INSERT INTO refund_requests (aid, pid, did, amount, reason, status)
-                        VALUES (${aid}, ${data.pid}, ${data.did}, ${refundAmount}, 'Doctor cancelled appointment', 'pending')
+                        INSERT INTO refund_requests (aid, pid, did, razorpay_payment_id, amount, refund_type, reason, status, reviewer_role)
+                        VALUES (${aid}, ${data.pid}, ${data.did}, ${tx?.razorpay_payment_id || data.razorpay_payment_id || null}, ${refundAmount}, 'full', 'Doctor cancelled appointment', 'pending', 'doctor')
                     `;
                 }
             } catch (refundErr: any) {
