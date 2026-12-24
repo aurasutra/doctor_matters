@@ -43,16 +43,6 @@ export async function configureDoseNotifications() {
   const n = Notifications;
   if (!n) return;
 
-  n.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
-  });
-
   if (Platform.OS === 'android' && !isExpoGo) {
     try {
       await n.setNotificationChannelAsync(CHANNEL_ID, {

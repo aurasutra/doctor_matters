@@ -62,6 +62,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "postinstall": "node -e \"const fs=require('fs'),path=require('path');const src=path.resolve('node_modules/expo'),dst=path.resolve('../node_modules/expo');if(fs.existsSync(src)&&!fs.existsSync(dst)){fs.symlinkSync(src,dst,process.platform==='win32'?'junction':'dir');}\"",
     "eas-build-pre-install": "npm ci --prefer-offline || npm install",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",

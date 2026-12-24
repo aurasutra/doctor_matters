@@ -93,6 +93,8 @@ async function registerExpoToken(
   const notifications = Notifications;
   if (!notifications || !Device.isDevice) return;
 
+  ensureForegroundHandler(notifications);
+
   if (Platform.OS === 'android' && isExpoGo) return;
 
   const granted = await ensureNotificationPermission();
@@ -119,6 +121,15 @@ export async function registerPushNotifications(
   } catch (error) {
     console.warn('[pushNotifications] doctor registration skipped', error);
   }
+}
+
+export function subscribeToPushReceived(onReceived: () => void): () => void {
+  const notifications = Notifications;
+  if (!notifications) return () => {};
+  const subscription = notifications.addNotificationReceivedListener(() => {
+    onReceived();
+  });
+  return () => subscription.remove();
 }
 
 export function subscribeToPushTokenChanges(

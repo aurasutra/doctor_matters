@@ -268,6 +268,9 @@ export default function DoctorAppointmentChatScreen() {
 
   useEffect(() => {
     void fetchMessages(true);
+    pollTimerRef.current = setInterval(() => {
+      void fetchMessages(false);
+    }, 4000);
     return () => {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       queryClient.invalidateQueries({ queryKey: ['doctorAppointments'] });

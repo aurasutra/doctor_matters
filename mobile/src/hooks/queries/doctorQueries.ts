@@ -104,7 +104,8 @@ export function useDoctorNotifications(token: AuthToken) {
       }
     },
     enabled: !!token,
-    staleTime: 60_000,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   });
 }

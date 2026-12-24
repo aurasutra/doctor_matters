@@ -2,7 +2,9 @@ import sql from '@/lib/db';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
-const PUSH_CHUNK_SIZE = 1;
+const PUSH_CHUNK_SIZE = 100;
+const PUSH_TIMEOUT_MS = 10000;
+const PUSH_MAX_ATTEMPTS = 3;
 
 export interface PushMessage {
     title: string;
@@ -46,6 +48,21 @@ function withServiceAuth(headers: Record<string, string>): Record<string, string
     return { ...headers, Authorization: `Bearer ${accessToken}` };
 }
 
+function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientStatus(status: number): boolean {
+    return status === 429 || status >= 500;
+}
+
+function retryDelay(response: Response | null, attempt: number): number {
+    const header = response?.headers.get('retry-after');
+    const seconds = header ? Number(header) : NaN;
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 10000);
+    return 400 * Math.pow(2, attempt);
+}
+
 async function removeInvalidTokens(tokens: string[]): Promise<void> {
     if (tokens.length === 0) return;
     try {
@@ -64,51 +81,73 @@ async function sendChunk(tokens: string[], message: PushMessage): Promise<ExpoTi
         sound: message.sound === null ? null : (message.sound || 'default'),
         priority: 'high',
         icon: message.icon || 'notification_icon',
-        color: message.color || (message.channelId?.includes('patient') ? '#048256' : '#208aef'),
+        color: message.color || (message.channelId?.includes('doctor') ? '#208aef' : '#048256'),
         ...(message.channelId ? { channelId: message.channelId } : {}),
         ...(imageUrl ? { richContent: { image: imageUrl } } : {}),
         data: message.data || {},
     }));
 
-    const response = await fetch(EXPO_PUSH_URL, {
-        method: 'POST',
-        headers: withServiceAuth({
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(5000),
-    });
+    let lastError: unknown;
+    for (let attempt = 0; attempt < PUSH_MAX_ATTEMPTS; attempt++) {
+        try {
+            const response = await fetch(EXPO_PUSH_URL, {
+                method: 'POST',
+                headers: withServiceAuth({
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                }),
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+            });
 
-    const result: any = await response.json().catch(() => null);
-    if (!response.ok) {
-        throw new Error(result?.errors?.[0]?.message || `Expo push HTTP ${response.status}`);
+            if (!response.ok) {
+                const result: any = await response.json().catch(() => null);
+                const error = new Error(result?.errors?.[0]?.message || `Expo push HTTP ${response.status}`);
+                if (isTransientStatus(response.status) && attempt < PUSH_MAX_ATTEMPTS - 1) {
+                    await sleep(retryDelay(response, attempt));
+                    continue;
+                }
+                throw error;
+            }
+
+            const result: any = await response.json().catch(() => null);
+            if (!result || (result.data === undefined && result.errors?.length)) {
+                throw new Error(result?.errors?.[0]?.message || 'Expo push returned an unreadable response');
+            }
+
+            const tickets: ExpoTicket[] = Array.isArray(result.data)
+                ? result.data
+                : result.data
+                    ? [result.data]
+                    : [];
+
+            const invalid = tickets
+                .map((ticket, index) =>
+                    ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered'
+                        ? tokens[index]
+                        : null,
+                )
+                .filter((token): token is string => Boolean(token));
+
+            await removeInvalidTokens(invalid);
+
+            const fatal = tickets.find(
+                (ticket) => ticket.status === 'error' && ticket.details?.error !== 'DeviceNotRegistered',
+            );
+            if (fatal) {
+                console.error('[push] Expo rejected notification:', fatal);
+            }
+
+            return tickets;
+        } catch (error) {
+            lastError = error;
+            if (attempt < PUSH_MAX_ATTEMPTS - 1) {
+                await sleep(retryDelay(null, attempt));
+            }
+        }
     }
 
-    const tickets: ExpoTicket[] = Array.isArray(result?.data)
-        ? result.data
-        : result?.data
-            ? [result.data]
-            : [];
-
-    const invalid = tickets
-        .map((ticket, index) =>
-            ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered'
-                ? tokens[index]
-                : null,
-        )
-        .filter((token): token is string => Boolean(token));
-
-    await removeInvalidTokens(invalid);
-
-    const fatal = tickets.find(
-        (ticket) => ticket.status === 'error' && ticket.details?.error !== 'DeviceNotRegistered',
-    );
-    if (fatal) {
-        throw new Error(fatal.message || `Expo push rejected: ${fatal.details?.error || 'unknown error'}`);
-    }
-
-    return tickets;
+    throw lastError;
 }
 
 export async function sendPushToTokens(tokens: string[], message: PushMessage): Promise<ExpoTicket[]> {
@@ -127,39 +166,29 @@ export async function sendPushToTokens(tokens: string[], message: PushMessage): 
         }
     }
 
-    if (errors.length > 0 && tickets.length === 0) throw errors[0];
+    if (errors.length > 0) throw errors[0];
     return tickets;
 }
 
 export async function hasPushTokens(uid: string): Promise<boolean> {
     if (!uid) return false;
-    try {
-        const rows = await sql<{ token: string }[]>`
-            SELECT token
-            FROM push_tokens
-            WHERE uid = ${uid}
-            LIMIT 1
-        `;
-        return rows.length > 0;
-    } catch (error) {
-        console.error('[push] failed to check push tokens:', error);
-        return false;
-    }
+    const rows = await sql<{ token: string }[]>`
+        SELECT token
+        FROM push_tokens
+        WHERE uid = ${uid}
+        LIMIT 1
+    `;
+    return rows.length > 0;
 }
 
 export async function sendPushToUid(uid: string, message: PushMessage): Promise<ExpoTicket[]> {
     if (!uid) return [];
-    try {
-        const rows = await sql<{ token: string }[]>`
-            SELECT token
-            FROM push_tokens
-            WHERE uid = ${uid}
-        `;
-        return await sendPushToTokens(rows.map((row) => row.token), message);
-    } catch (error) {
-        console.error('[push] failed to load push tokens:', error);
-        return [];
-    }
+    const rows = await sql<{ token: string }[]>`
+        SELECT token
+        FROM push_tokens
+        WHERE uid = ${uid}
+    `;
+    return await sendPushToTokens(rows.map((row) => row.token), message);
 }
 
 export async function getPushReceipts(ticketIds: string[]): Promise<any> {

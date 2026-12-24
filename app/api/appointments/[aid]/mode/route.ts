@@ -110,7 +110,7 @@ export async function POST(
       }
 
       // Record a mode-change request message in the chat
-      const requestMessage = `📋 Dr. ${appointment.doctor_name} has requested to change the consultation mode to ${targetModeDisplay}. Patient confirmation is required.`;
+      const requestMessage = `ðŸ“‹ Dr. ${appointment.doctor_name} has requested to change the consultation mode to ${targetModeDisplay}. Patient confirmation is required.`;
 
       const [msg] = await sql`
         INSERT INTO appointment_messages (aid, sender_uid, sender_role, content, created_at)
@@ -119,7 +119,7 @@ export async function POST(
       `;
 
       // Notify the patient that doctor requested a mode change
-      void notifyOnce({
+      await notifyOnce({
         uid: appointment.patient_uid,
         eventKey: `mode_request:${aid}:${targetMode}:${Date.now()}`,
         type: 'appointment',
@@ -159,7 +159,7 @@ export async function POST(
         WHERE aid = ${aid}
       `;
 
-      const confirmedMessage = `🔄 Patient confirmed consultation mode change: Consultation is now ${targetModeDisplay}.`;
+      const confirmedMessage = `ðŸ”„ Patient confirmed consultation mode change: Consultation is now ${targetModeDisplay}.`;
 
       const [msg] = await sql`
         INSERT INTO appointment_messages (aid, sender_uid, sender_role, content, created_at)
@@ -168,7 +168,7 @@ export async function POST(
       `;
 
       // Notify doctor that patient confirmed mode change
-      void notifyOnce({
+      await notifyOnce({
         uid: appointment.doctor_uid,
         eventKey: `mode_confirmed:${aid}:${targetMode}:${Date.now()}`,
         type: 'appointment',

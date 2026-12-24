@@ -232,6 +232,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       return;
     }
     const initialTimer = setTimeout(() => { void refresh(); }, 0);
+    const interval = setInterval(() => { void refresh(); }, 3000);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         failureCountRef.current = 0;
@@ -241,6 +242,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       clearTimeout(initialTimer);
+      clearInterval(interval);
       subscription.remove();
     };
   }, [isSignedIn, refresh]);

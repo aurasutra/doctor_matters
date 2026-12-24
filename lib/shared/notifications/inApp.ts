@@ -70,6 +70,10 @@ export const NOTIFICATION_URLS = {
 
 const PUSH_DISPATCHED_AT_KEY = 'push_dispatched_at';
 const PUSH_CLAIM_TOKEN_KEY = 'push_claim_token';
+const PUSH_DELIVERED_AT_KEY = 'push_delivered_at';
+const PUSH_ATTEMPTS_KEY = 'push_attempts';
+const PUSH_MAX_ATTEMPTS = 5;
+const PUSH_RETRY_COOLDOWN_MINUTES = 5;
 
 function sanitizeMetadataUrl(val: unknown): string | null | undefined {
     if (val === undefined) return undefined;
@@ -90,6 +94,7 @@ export async function createNotificationOnce(
         ...(rawMeta.image_url !== undefined ? { image_url: sanitizeMetadataUrl(rawMeta.image_url) } : {}),
         ...(rawMeta.avatar_url !== undefined ? { avatar_url: sanitizeMetadataUrl(rawMeta.avatar_url) } : {}),
         ...(rawMeta.media_url !== undefined ? { media_url: sanitizeMetadataUrl(rawMeta.media_url) } : {}),
+        ...(input.pushChannelId ? { push_channel: input.pushChannelId } : {}),
         event_key: input.eventKey,
     };
 
@@ -131,7 +136,7 @@ export async function createNotificationOnce(
 async function claimPushDispatch(
     db: any,
     notificationId: string,
-    channelId: string,
+    channelId?: string,
 ): Promise<{ notification: NotificationRow; claimToken: string } | null> {
     const claimToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const rows = await db`
@@ -139,10 +144,18 @@ async function claimPushDispatch(
         SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
             ${PUSH_DISPATCHED_AT_KEY}::text, ${new Date().toISOString()}::text,
             ${PUSH_CLAIM_TOKEN_KEY}::text, ${claimToken}::text,
-            'push_channel', ${channelId}::text
-        )
+            ${PUSH_ATTEMPTS_KEY}::text,
+                (COALESCE((metadata ->> ${PUSH_ATTEMPTS_KEY}::text)::int, 0) + 1)::text
+        ) || CASE WHEN ${channelId ?? null}::text IS NOT NULL
+            THEN jsonb_build_object('push_channel', ${channelId ?? null}::text)
+            ELSE '{}'::jsonb END
         WHERE notification_id = ${notificationId}
-          AND COALESCE(metadata ->> ${PUSH_DISPATCHED_AT_KEY}::text, '') = ''
+          AND COALESCE(metadata ->> ${PUSH_DELIVERED_AT_KEY}::text, '') = ''
+          AND COALESCE((metadata ->> ${PUSH_ATTEMPTS_KEY}::text)::int, 0) < ${PUSH_MAX_ATTEMPTS}
+          AND COALESCE(
+                (NULLIF(metadata ->> ${PUSH_DISPATCHED_AT_KEY}::text, ''))::timestamptz,
+                'epoch'::timestamptz
+              ) < NOW() - make_interval(mins => ${PUSH_RETRY_COOLDOWN_MINUTES}::int)
         RETURNING *
     `;
 
@@ -160,12 +173,32 @@ async function releasePushDispatch(
             UPDATE notifications
             SET metadata = COALESCE(metadata, '{}'::jsonb)
                 - ${PUSH_CLAIM_TOKEN_KEY}::text
-                - ${PUSH_DISPATCHED_AT_KEY}::text
             WHERE notification_id = ${notificationId}
               AND metadata ->> ${PUSH_CLAIM_TOKEN_KEY}::text = ${claimToken}
         `;
     } catch (error) {
         console.error('[notifications] failed to release push claim:', error);
+    }
+}
+
+async function markPushDelivered(
+    db: any,
+    notificationId: string,
+    claimToken: string,
+): Promise<void> {
+    try {
+        await db`
+            UPDATE notifications
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                - ${PUSH_CLAIM_TOKEN_KEY}::text
+                || jsonb_build_object(
+                    ${PUSH_DELIVERED_AT_KEY}::text, ${new Date().toISOString()}::text
+                )
+            WHERE notification_id = ${notificationId}
+              AND metadata ->> ${PUSH_CLAIM_TOKEN_KEY}::text = ${claimToken}
+        `;
+    } catch (error) {
+        console.error('[notifications] failed to mark push delivered:', error);
     }
 }
 
@@ -175,7 +208,7 @@ export async function dispatchNotificationPush(
 ): Promise<void> {
     const metadata = notification.metadata || {};
     const resolvedChannel = channelId
-        || (typeof metadata.push_channel === 'string' ? metadata.push_channel : PATIENT_PUSH_CHANNEL);
+        || (typeof metadata.push_channel === 'string' ? metadata.push_channel : undefined);
 
     // Do not consume the one-shot push claim before the recipient has a
     // registered device. Notifications raised before first token registration
@@ -196,7 +229,7 @@ export async function dispatchNotificationPush(
             ? claimedMetadata.media_url
             : undefined;
     try {
-        await sendPushToUid(claimed.notification.uid, {
+        const tickets = await sendPushToUid(claimed.notification.uid, {
             title: claimed.notification.title,
             body: claimed.notification.body,
             channelId: resolvedChannel,
@@ -209,6 +242,11 @@ export async function dispatchNotificationPush(
                 event_key: claimedMetadata.event_key || null,
             },
         });
+        const delivered = tickets.some((ticket) => ticket.status === 'ok');
+        if (!delivered) {
+            throw new Error('Expo push did not accept any device token');
+        }
+        await markPushDelivered(sql, notification.notification_id, claimed.claimToken);
     } catch (error) {
         await releasePushDispatch(sql, notification.notification_id, claimed.claimToken);
         throw error;
@@ -220,25 +258,34 @@ export async function notifyOnce(
 ): Promise<{ notification: NotificationRow | null; created: boolean }> {
     const result = await createNotificationOnce(sql, input);
     if (result.notification && input.push !== false) {
-        await dispatchNotificationPush(result.notification, input.pushChannelId);
+        try {
+            await dispatchNotificationPush(result.notification, input.pushChannelId);
+        } catch (error) {
+            console.warn('[notifications] push dispatch failed, leaving row for retry:', error);
+        }
     }
     return result;
 }
 
 // Notifications raised before a device registers its push token were left with
 // no claim and no delivery. Flush the recent ones once a token becomes known.
-export async function flushPendingPushes(uid: string, limit = 5): Promise<void> {
+export async function flushPendingPushes(uid: string, limit = 25): Promise<void> {
     const rows = await sql<NotificationRow[]>`
         SELECT *
         FROM notifications
         WHERE uid = ${uid}
           AND metadata ? 'event_key'
-          AND COALESCE(metadata ->> ${PUSH_DISPATCHED_AT_KEY}::text, '') = ''
-          AND created_at >= NOW() - interval '24 hours'
-        ORDER BY created_at DESC
+          AND COALESCE(metadata ->> ${PUSH_DELIVERED_AT_KEY}::text, '') = ''
+          AND COALESCE((metadata ->> ${PUSH_ATTEMPTS_KEY}::text)::int, 0) < ${PUSH_MAX_ATTEMPTS}
+          AND COALESCE(
+                (NULLIF(metadata ->> ${PUSH_DISPATCHED_AT_KEY}::text, ''))::timestamptz,
+                'epoch'::timestamptz
+              ) < NOW() - make_interval(mins => ${PUSH_RETRY_COOLDOWN_MINUTES}::int)
+          AND created_at >= NOW() - interval '7 days'
+        ORDER BY created_at ASC
         LIMIT ${limit}
     `;
-    for (const notification of rows.reverse()) {
+    for (const notification of rows) {
         try {
             await dispatchNotificationPush(notification);
         } catch (error) {

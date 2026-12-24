@@ -40,9 +40,11 @@ export async function POST(request: NextRequest) {
                 updated_at = NOW()
         `;
 
-        void flushPendingPushes(auth.data.uid).catch((flushError) => {
+        try {
+            await flushPendingPushes(auth.data.uid, 10);
+        } catch (flushError) {
             console.warn('[doctor/push-tokens POST] pending push flush failed:', flushError);
-        });
+        }
 
         return NextResponse.json({ success: true });
     } catch (error) {

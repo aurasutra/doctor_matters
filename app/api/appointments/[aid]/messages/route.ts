@@ -206,7 +206,7 @@ export async function POST(
                     ? rawDoctorName
                     : `Dr. ${rawDoctorName}`;
 
-                void notifyOnce({
+                await notifyOnce({
                     uid: pt.patient_uid,
                     title: `New Message from ${docDisplayName}`,
                     body: content ? content.slice(0, 140) : 'Sent an attachment',
