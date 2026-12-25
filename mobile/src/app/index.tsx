@@ -1,7 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useAuth } from '@clerk/expo';
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Image, StatusBar, View } from 'react-native';
+import { COLORS } from '@/constants/theme';
 
 export default function Index() {
   const { isLoaded, isSignedIn } = useAuth();
