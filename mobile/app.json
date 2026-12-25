@@ -11,10 +11,6 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "androidNavigationBar": {
-      "barStyle": "light-content",
-      "backgroundColor": "#5C85D9"
-    },
     "androidStatusBar": {
       "barStyle": "light-content",
       "backgroundColor": "#5C85D9",
@@ -81,10 +77,6 @@
       ],
       "package": "com.anonymous.aurasutradoctor"
     },
-    "notification": {
-      "icon": "./assets/images/notification-icon.png",
-      "color": "#03BE63"
-    },
     "web": {
       "output": "static",
       "favicon": "./assets/images/favicon.png"
@@ -103,6 +95,7 @@
         }
       ],
       "expo-audio",
+      "expo-sharing",
       "./plugins/withCleartextTraffic",
       "expo-dev-client",
       [
@@ -135,7 +128,10 @@
     },
     "extra": {
       "router": {
-        "root": "./src/app"
+        "root": "./src/app",
+        "asyncRoutes": {
+          "web": true
+        }
       },
       "clerkPublishableKey": "",
       "apiUrl": "",
@@ -143,12 +139,9 @@
         "style": "light"
       },
       "eas": {
-        "projectId": "c44aa44d-9024-470c-be75-854a2450271f"
+        "projectId": "b8abe6c0-fbfe-4fbc-adff-62082d8831ea"
       }
     },
-    "owner": "biryanidev",
-    "updates": {
-      "url": "https://u.expo.dev/c44aa44d-9024-470c-be75-854a2450271f"
-    }
+    "owner": "supxrhero"
   }
 }

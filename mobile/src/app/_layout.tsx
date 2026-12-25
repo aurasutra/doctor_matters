@@ -63,8 +63,18 @@ const tokenCache = {
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
+let nativeSplashHidden = false;
+function hideNativeSplashOnce() {
+  if (nativeSplashHidden) return;
+  nativeSplashHidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+}
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 SystemUI.setBackgroundColorAsync('#F2F1F0').catch(() => {});
-if (!isExpoGo) SplashScreen.setOptions({ duration: 0, fade: false });
+try {
+  if (!isExpoGo) SplashScreen.setOptions({ duration: 0, fade: false });
+} catch {}
 
 function GlobalStatusBar({ hideOverlay }: { hideOverlay?: boolean }) {
   const insets = useSafeAreaInsets();
@@ -193,7 +203,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => {});
+      hideNativeSplashOnce();
     }
   }, [fontsLoaded, fontError]);
 
@@ -249,8 +259,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#F2F1F0' }}>
-      {content}
-      {!splashDone && <AnimatedSplash onDone={() => setSplashDone(true)} />}
+      <ErrorBoundary>
+        {content}
+        {!splashDone && <AnimatedSplash onDone={() => setSplashDone(true)} />}
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

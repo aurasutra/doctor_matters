@@ -1,8 +1,6 @@
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, UIManager } from 'react-native';
-
-SplashScreen.preventAutoHideAsync().catch(() => {});
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 function getLottieView(): any {
   if (Platform.OS === 'web') return null;
@@ -19,10 +17,16 @@ function getLottieView(): any {
   }
 }
 
+function SplashFailureFallback({ onFail }: { onFail: () => void }) {
+  useEffect(() => {
+    onFail();
+  }, []);
+  return null;
+}
+
 export default function AnimatedSplash({ onDone }: { onDone: () => void }) {
   const [opacity] = useState(() => new Animated.Value(1));
   const [LottieView] = useState(() => getLottieView());
-  const anim = useRef<any>(null);
   const finished = useRef(false);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -30,46 +34,40 @@ export default function AnimatedSplash({ onDone }: { onDone: () => void }) {
   const finish = () => {
     if (finished.current) return;
     finished.current = true;
-    Animated.timing(opacity, { toValue: 0, duration: 250, useNativeDriver: true }).start(() =>
+    Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() =>
       onDoneRef.current()
     );
   };
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
 
   useEffect(() => {
     if (!LottieView) {
       finished.current = true;
-      SplashScreen.hideAsync().catch(() => {});
       onDoneRef.current();
       return;
     }
-    // Safety net: never leave the user stuck on the splash.
-    const t = setTimeout(finish, 6000);
+    const t = setTimeout(() => finishRef.current(), 4500);
     return () => clearTimeout(t);
   }, [LottieView]);
 
   if (!LottieView) return null;
 
   return (
-    <Animated.View
-      style={[styles.container, { opacity }]}
-      onLayout={async () => {
-        // Reveal the animation first, then start it, so no early frames are missed.
-        await SplashScreen.hideAsync().catch(() => {});
-        anim.current?.play();
-      }}
-    >
-      <LottieView
-        ref={anim}
-        source={require('../../assets/aurasutra_sarthi_splash.json')}
-        autoPlay={false}
-        loop={false}
-        resizeMode="contain"
-        renderMode="AUTOMATIC"
-        onAnimationFinish={finish}
-        onAnimationFailure={finish}
-        style={styles.animation}
-      />
-    </Animated.View>
+    <ErrorBoundary fallback={<SplashFailureFallback onFail={() => finishRef.current()} />}>
+      <Animated.View style={[styles.container, { opacity }]} pointerEvents="box-none">
+        <LottieView
+          source={require('../../assets/aurasutra_sarthi_splash.json')}
+          autoPlay
+          loop={false}
+          resizeMode="contain"
+          renderMode="AUTOMATIC"
+          onAnimationFinish={finish}
+          onAnimationFailure={finish}
+          style={styles.animation}
+        />
+      </Animated.View>
+    </ErrorBoundary>
   );
 }
 

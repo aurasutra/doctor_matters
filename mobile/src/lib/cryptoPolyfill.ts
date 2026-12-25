@@ -21,8 +21,37 @@ function safeDefine(target: any, prop: string, value: any): void {
 
 const g = globalThis as any;
 
+const subtleFallback = {
+  async digest(algorithm: string, data: ArrayBuffer | ArrayBufferView | string): Promise<ArrayBuffer> {
+    const alg = (typeof algorithm === 'string' ? algorithm : (algorithm as any)?.name || '').toUpperCase().replace('-', '');
+    let input: any;
+    if (typeof data === 'string') {
+      input = data;
+    } else if (data instanceof ArrayBuffer) {
+      const bytes = new Uint8Array(data);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      input = CryptoJS.enc.Latin1.parse(binary);
+    } else {
+      const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      input = CryptoJS.enc.Latin1.parse(binary);
+    }
+    const hash = alg === 'SHA1' ? CryptoJS.SHA1(input)
+      : alg === 'SHA384' ? CryptoJS.SHA384(input)
+      : alg === 'SHA512' ? CryptoJS.SHA512(input)
+      : CryptoJS.SHA256(input);
+    const hex = hash.toString(CryptoJS.enc.Hex);
+    const result = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < hex.length; i += 2) result[i / 2] = parseInt(hex.substr(i, 2), 16);
+    return result.buffer;
+  },
+};
+
 // 1. Safe crypto getRandomValues & randomUUID polyfill
 const cryptoFallback = {
+  subtle: subtleFallback,
   getRandomValues<T extends ArrayBufferView | null>(array: T): T {
     if (!array) return array;
     const uint8 = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
@@ -48,6 +77,9 @@ if (!g.crypto) {
   }
   if (typeof g.crypto.randomUUID !== 'function') {
     safeDefine(g.crypto, 'randomUUID', cryptoFallback.randomUUID);
+  }
+  if (!g.crypto.subtle) {
+    safeDefine(g.crypto, 'subtle', subtleFallback);
   }
 }
 
