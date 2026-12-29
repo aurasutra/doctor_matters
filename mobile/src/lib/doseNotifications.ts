@@ -220,6 +220,7 @@ export function subscribeToDoseNotificationTaps(
   if (!n) return () => {};
 
   const redirect = (response: import('expo-notifications').NotificationResponse | null | undefined) => {
+    if (!response) return;
     const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
     const url = typeof data?.url === 'string' ? data.url : '';
     navigate(url, data);
@@ -228,7 +229,7 @@ export function subscribeToDoseNotificationTaps(
   void n.getLastNotificationResponseAsync().then((response) => {
     redirect(response);
     if (response) void n.clearLastNotificationResponseAsync?.().catch(() => {});
-  });
+  }).catch(() => {});
 
   const subscription = n.addNotificationResponseReceivedListener(redirect);
   return () => subscription.remove();

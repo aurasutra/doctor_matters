@@ -25,18 +25,49 @@ async function projectId(): Promise<string | undefined> {
 }
 
 let foregroundHandlerInstalled = false;
+let activeChatAid: string | null = null;
+
+export function setActiveChatId(aid: string | null | undefined): void {
+  activeChatAid = aid ? String(aid) : null;
+}
+
+export function getActiveChatId(): string | null {
+  return activeChatAid;
+}
 
 function ensureForegroundHandler(notifications: NotificationsModule): void {
   if (foregroundHandlerInstalled) return;
   foregroundHandlerInstalled = true;
   notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
+    handleNotification: async (notification) => {
+      const content = notification?.request?.content;
+      const data = (content?.data || {}) as Record<string, any>;
+      const itemUrl = typeof data.url === 'string' ? data.url : '';
+      const itemAid = data.aid || data.appointment_id || null;
+      if (
+        activeChatAid &&
+        ((itemUrl && itemUrl.includes(`/chat/${activeChatAid}`)) ||
+          ((data.kind === 'chat' || data.type === 'chat') && itemAid != null && String(itemAid) === activeChatAid))
+      ) {
+        return {
+          shouldShowBanner: false,
+          shouldShowList: false,
+          shouldPlaySound: false,
+          shouldSetBadge: true,
+        };
+      }
+      return {
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      };
+    },
   });
+}
+
+if (Notifications) {
+  ensureForegroundHandler(Notifications);
 }
 
 export async function showChatMessageNotification(input: {

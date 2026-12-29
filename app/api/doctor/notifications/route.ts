@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import sql from '@/lib/db';
 import { requireDoctor } from '@/lib/authz';
+import { dispatchNotificationPush, DOCTOR_PUSH_CHANNEL, type NotificationRow } from '@/lib/shared/notifications/inApp';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export async function GET() {
     try {
@@ -12,7 +14,7 @@ export async function GET() {
         // Sync today's overdue/pending patient adherence alerts in one idempotent SQL statement
         try {
             const todayStr = new Date().toISOString().split('T')[0];
-            await sql`
+            const inserted = await sql`
                 WITH due_doses AS (
                     SELECT DISTINCT ON (pt.pid, ma.medicine_name)
                         pt.pid,
@@ -30,25 +32,33 @@ export async function GET() {
                     ORDER BY pt.pid, ma.medicine_name, ma.scheduled_time ASC
                     LIMIT 5
                 )
-                INSERT INTO notifications (uid, title, body, type, is_read, metadata)
+                INSERT INTO notifications (uid, title, body, type, action_url, is_read, metadata)
                 SELECT
                     ${auth.data.uid},
                     'Patient Medication Reminder: ' || COALESCE(patient_name, 'Patient'),
                     COALESCE(patient_name, 'Your patient') || ' has a scheduled dose of ' || medicine_name || ' at ' || LEFT(scheduled_time::text, 5) || '.',
                     'reminder',
+                    '/dashboard/notifications',
                     false,
                     jsonb_build_object(
                         'image_url', patient_image,
                         'avatar_url', patient_image,
                         'patient_name', COALESCE(patient_name, 'Patient'),
                         'pid', pid,
+                        'push_channel', ${DOCTOR_PUSH_CHANNEL}::text,
                         'event_key', 'doctor:reminder:' || pid::text || ':' || ${todayStr} || ':' || medicine_name
                     )
                 FROM due_doses
                 ON CONFLICT (uid, ((metadata ->> 'event_key')))
                     WHERE metadata ? 'event_key'
                 DO NOTHING
+                RETURNING *
             `;
+            for (const row of inserted as unknown as NotificationRow[]) {
+                await dispatchNotificationPush(row, DOCTOR_PUSH_CHANNEL).catch((pushErr) => {
+                    console.warn('[doctor/notifications] reminder push failed:', pushErr instanceof Error ? pushErr.message : pushErr);
+                });
+            }
         } catch (doseErr) {
             console.error('Failed to sync doctor medication alerts:', doseErr);
         }

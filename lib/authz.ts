@@ -69,8 +69,7 @@ async function resolveClerkId(): Promise<string | null> {
                     return claims.sub;
                 }
             } catch (err) {
-                console.warn('[authz] Bearer verification failed:', err instanceof Error ? err.message : err);
-                return null;
+                console.warn('[authz] Bearer verification failed, falling back to auth():', err instanceof Error ? err.message : err);
             }
         }
     } catch (e) {

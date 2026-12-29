@@ -232,7 +232,7 @@ export default function DoctorProfileScreen() {
   const performLogout = async () => {
     setSigningOut(true);
     try {
-      await unregisterPushNotifications(getToken);
+      await unregisterPushNotifications(getToken).catch(() => {});
       await signOut();
       router.replace('/sign-in');
     } catch {
@@ -256,6 +256,7 @@ export default function DoctorProfileScreen() {
         setDeletingAccount(false);
         return;
       }
+      await unregisterPushNotifications(getToken).catch(() => {});
       await signOut();
       router.replace('/sign-in');
     } catch {

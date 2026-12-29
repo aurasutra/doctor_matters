@@ -18,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { COLORS, FONTS } from '@/constants/theme';
 import { useCall } from '@/components/CallProvider';
 import { getApiBaseUrl } from '@/lib/fetchWithAuth';
+import { unregisterPushNotifications } from '@/lib/pushNotifications';
 
 function PatientAvatar({ uri }: { uri?: string }) {
   const [failed, setFailed] = useState(false);
@@ -118,7 +119,15 @@ export default function AppointmentsScreen() {
           <Text style={{ color: COLORS.gray, fontSize: 14, fontFamily: FONTS.regular, fontWeight: '400', textAlign: 'center', lineHeight: 20 }}>
             You are signed in as a patient. Please use the patient app to book and join consultations.
           </Text>
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => signOut()}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => {
+              void (async () => {
+                await unregisterPushNotifications(getToken).catch(() => {});
+                await signOut();
+              })();
+            }}
+          >
             <Text style={styles.primaryBtnText}>Sign out</Text>
           </TouchableOpacity>
         </View>

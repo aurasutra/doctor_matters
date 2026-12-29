@@ -21,6 +21,7 @@ import { useRouter } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { COLORS, FONTS } from '../constants/theme';
 import { fetchWithAuth } from '../lib/fetchWithAuth';
+import { unregisterPushNotifications } from '../lib/pushNotifications';
 import { AuthBadge } from '../components/AuthBadge';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { TermsAgreementCheckbox } from '../components/TermsAgreementCheckbox';
@@ -70,6 +71,7 @@ export default function SignInScreen() {
     try {
       const res = await fetchWithAuth('/api/sync-user', token);
       if (res.status === 403) {
+        await unregisterPushNotifications(async () => (await clerk.session?.getToken()) ?? null).catch(() => {});
         await clerk.signOut();
         throw new Error('This account is registered as a patient. Please use the patient app to sign in.');
       }
@@ -197,6 +199,7 @@ export default function SignInScreen() {
     try {
       const res = await fetchWithAuth('/api/sync-user', token);
       if (res.status === 403) {
+        await unregisterPushNotifications(async () => (await clerk.session?.getToken()) ?? null).catch(() => {});
         await clerk.signOut();
         Alert.alert('Patient Account Detected', 'This account is registered as a patient. Please use the Patient app to sign in.');
         return;

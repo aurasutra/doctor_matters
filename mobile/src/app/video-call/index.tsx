@@ -33,7 +33,7 @@ export default function DoctorVideoCallScreen() {
   const { aid, pid } = useLocalSearchParams<{ aid?: string; pid?: string }>();
   const { getToken } = useAuth();
   const { data: identity, isLoading: isIdentityLoading } = useDoctorIdentity(getToken);
-  const { initialized, session, recentTerminal, endCall, cancelCall } = useCall();
+  const { initialized, session, recentTerminal, endCall, cancelCall, refresh } = useCall();
 
   const [liveToken, setLiveToken] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
@@ -58,6 +58,10 @@ export default function DoctorVideoCallScreen() {
   const tokenFetchedRef = useRef(false);
   const navigatedRef = useRef(false);
   const wasLiveRef = useRef(false);
+  useEffect(() => {
+    void refresh(true);
+  }, [aid, refresh]);
+
   const currentSession = session?.aid === String(aid) ? session : null;
   const terminal = recentTerminal?.aid === String(aid) ? recentTerminal : null;
   const terminalCopy = terminal && terminal.status !== 'ended' ? callTerminalMessage(terminal) : null;

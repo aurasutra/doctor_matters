@@ -15,9 +15,10 @@ import {
   TouchableWithoutFeedback,
   Alert,
   StatusBar,
+  AppState,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect, Stack } from 'expo-router';
 import { useAuth } from '@clerk/expo';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -35,7 +36,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { fetchWithAuth } from '@/lib/fetchWithAuth';
-import { showChatMessageNotification } from '@/lib/pushNotifications';
+import { getActiveChatId, setActiveChatId, showChatMessageNotification } from '@/lib/pushNotifications';
 import { useDoctorIdentity, useDoctorProfile } from '@/hooks/queries/doctorQueries';
 import { COLORS, FONTS } from '@/constants/theme';
 import { useCall } from '@/components/CallProvider';
@@ -237,12 +238,14 @@ export default function DoctorAppointmentChatScreen() {
         }
         for (const message of freshIncoming) {
           notifiedMessageIdsRef.current.add(String(message.message_id));
-          void showChatMessageNotification({
-            aid: String(aid),
-            title: String(message.sender_name || patientName || 'New message'),
-            body: message.content ? message.content.slice(0, 140) : 'Sent an attachment',
-            url: `/chat/${aid}`,
-          });
+          if (AppState.currentState !== 'active' || getActiveChatId() !== String(aid)) {
+            void showChatMessageNotification({
+              aid: String(aid),
+              title: String(message.sender_name || patientName || 'New message'),
+              body: message.content ? message.content.slice(0, 140) : 'Sent an attachment',
+              url: `/chat/${aid}`,
+            });
+          }
         }
       }
     } catch (err) {
@@ -255,6 +258,13 @@ export default function DoctorAppointmentChatScreen() {
       if (isInitial) setLoading(false);
     }
   }, [aid, getToken, queryClient, routeStatus]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setActiveChatId(aid ? String(aid) : null);
+      return () => setActiveChatId(null);
+    }, [aid])
+  );
 
   useEffect(() => {
     setMessages([]);
