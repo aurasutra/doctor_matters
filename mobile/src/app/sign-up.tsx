@@ -21,6 +21,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Eye, EyeOff } from 'lucide-react-native';
 import { COLORS, FONTS } from '../constants/theme';
 import { fetchWithAuth } from '../lib/fetchWithAuth';
+import { unregisterPushNotifications } from '../lib/pushNotifications';
 import { AuthBadge } from '../components/AuthBadge';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { TermsAgreementCheckbox } from '../components/TermsAgreementCheckbox';
@@ -165,6 +166,7 @@ export default function SignUpScreen() {
     try {
       const res = await fetchWithAuth('/api/sync-user', token);
       if (res.status === 403) {
+        await unregisterPushNotifications(async () => (await clerk.session?.getToken()) ?? null).catch(() => {});
         await clerk.signOut();
         Alert.alert('Patient Account Detected', 'This account is registered as a patient. Please use the Patient app to sign in.');
         return;

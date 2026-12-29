@@ -30,7 +30,8 @@ async function notifyPatientPrescription(
             });
 
             if (res.ok) {
-                delivered = true;
+                const bodyJson = await res.json().catch(() => null) as any;
+                delivered = bodyJson?.success !== false;
             } else {
                 console.warn(`[send] patient notification service hop failed (${res.status}), trying direct push`);
             }
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest, { params }: { params: { prescri
         await notifyPatientPrescription(
             {
                 type: 'prescription_created',
-                data: { patientId: pid, doctorId: did, diagnosis: data.diagnosis, medicines, instructions: data.instructions },
+                data: { patientId: pid, doctorId: did, prescriptionId: prescription_id, diagnosis: data.diagnosis, medicines, instructions: data.instructions },
             },
             prescription_id,
             pid,

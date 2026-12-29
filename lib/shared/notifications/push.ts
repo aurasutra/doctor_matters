@@ -17,10 +17,11 @@ export interface PushMessage {
     imageUrl?: string;
 }
 
-interface ExpoTicket {
+export interface ExpoTicket {
     status?: 'ok' | 'error';
     id?: string;
     message?: string;
+    token?: string;
     details?: {
         error?: string;
         [key: string]: unknown;
@@ -63,7 +64,7 @@ function retryDelay(response: Response | null, attempt: number): number {
     return 400 * Math.pow(2, attempt);
 }
 
-async function removeInvalidTokens(tokens: string[]): Promise<void> {
+export async function removeInvalidTokens(tokens: string[]): Promise<void> {
     if (tokens.length === 0) return;
     try {
         await sql`DELETE FROM push_tokens WHERE token = ANY(${tokens})`;
@@ -159,7 +160,12 @@ export async function sendPushToTokens(tokens: string[], message: PushMessage): 
     for (let index = 0; index < validTokens.length; index += PUSH_CHUNK_SIZE) {
         const chunk = validTokens.slice(index, index + PUSH_CHUNK_SIZE);
         try {
-            tickets.push(...await sendChunk(chunk, message));
+            const chunkTickets = await sendChunk(chunk, message);
+            tickets.push(...chunkTickets.map((ticket, i) =>
+                ticket && typeof ticket === 'object'
+                    ? { ...ticket, token: chunk[i] }
+                    : { status: 'error' as const, message: 'Invalid Expo ticket', token: chunk[i] },
+            ));
         } catch (error) {
             errors.push(error);
             console.error('[push] Expo send failed:', error);

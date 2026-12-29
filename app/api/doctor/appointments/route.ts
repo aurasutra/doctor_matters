@@ -36,8 +36,8 @@ async function notifyPatientBackend(payload: Record<string, unknown>): Promise<b
                 'Content-Type': 'application/json',
                 'x-service-secret': serviceSecret,
             },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(3000),
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(10000),
         });
 
         if (!response.ok) {

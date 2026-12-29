@@ -437,7 +437,10 @@ async function notifyCallEvent(
 ): Promise<NotificationRow | null> {
     const recipientUid = session.patient_uid === actorUid ? session.doctor_uid : session.patient_uid;
     if (!recipientUid || recipientUid === actorUid) return null;
-    const pushChannel = recipientUid === context.doctor_uid ? DOCTOR_PUSH_CHANNEL : PATIENT_PUSH_CHANNEL;
+    const isCallSignal = event === 'ringing' || event === 'active';
+    const pushChannel = isCallSignal
+        ? 'calls'
+        : (recipientUid === context.doctor_uid ? DOCTOR_PUSH_CHANNEL : PATIENT_PUSH_CHANNEL);
 
     const actorName = actorUid === context.patient_uid
         ? context.patient_name || 'Patient'
@@ -487,6 +490,7 @@ async function notifyCallEvent(
         type: 'appointment',
         actionUrl,
         eventKey: `call:${session.id}:${event}`,
+        pushChannelId: pushChannel,
         metadata: {
             call_session_id: session.id,
             appointment_id: session.aid,
@@ -495,6 +499,7 @@ async function notifyCallEvent(
             peer_name: peerName,
             image_url: actorImage,
             avatar_url: actorImage,
+            ...(isCallSignal ? { kind: 'video_call' } : {}),
             push_channel: pushChannel,
         },
     });
